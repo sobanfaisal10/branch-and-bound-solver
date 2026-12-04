@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Branch & Bound | ESI 4312</title>
+<style>
+:root{--ink:#162e35;--muted:#64757b;--accent:#08775f;--line:#dbe5e3;--bg:#f3f7f6}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}header{background:#103d37;color:white;padding:30px max(5%,calc((100% - 1240px)/2));}header small{letter-spacing:.15em;color:#a8d9c9}h1{font-size:clamp(28px,4vw,42px);margin:8px 0}header p{margin:0;color:#c7e4dc}main{max-width:1240px;margin:auto;padding:24px 18px 50px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.panel{background:white;border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:16px;min-width:0}h2{font-size:19px;margin:0 0 12px}h3{margin:0 0 7px;font-size:15px}p{margin:7px 0}.muted,small{color:var(--muted)}.formula{font-size:20px;font-weight:650;margin:8px 0}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:0 0 16px}.stat{background:white;border:1px solid var(--line);border-radius:12px;padding:14px}.stat strong{display:block;font-size:26px;color:var(--accent)}.controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px}button,select{font:inherit;border:1px solid #b7cbc5;border-radius:8px;padding:9px 13px;background:white;color:var(--ink)}button{cursor:pointer;font-weight:600}button.primary{background:var(--accent);color:white;border-color:var(--accent)}button:disabled{opacity:.45;cursor:default}button:focus-visible,select:focus-visible{outline:3px solid #e6a93c;outline-offset:2px}.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;margin:12px 0}.dot{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:4px;vertical-align:middle}.treewrap{overflow:auto;border:1px solid var(--line);border-radius:10px;background:#fafcfb;max-height:660px}svg{display:block;font-family:inherit}.tree-node{cursor:pointer}.tree-node:focus rect{stroke:#e5a426;stroke-width:4}.tag{display:inline-block;border-radius:20px;padding:3px 9px;font-size:12px;font-weight:700}.detail{min-height:240px}.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;text-align:left;font-size:13px}td,th{padding:9px;border-bottom:1px solid var(--line);white-space:nowrap}th{color:var(--muted)}tr[data-id]{cursor:pointer}tr[data-id]:hover{background:#eaf5f1}.selectedrow{background:#eaf5f1}.notice{padding:12px;background:#eaf5f1;border-left:4px solid var(--accent);border-radius:6px;margin-top:12px}.foot{font-size:13px;color:var(--muted)}@media(max-width:760px){.grid{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}.panel{padding:14px}}
+</style></head><body>
+<header><small>ESI 4312 · OPTIMIZATION LAB</small><h1>Branch & Bound Explorer</h1><p>From a continuous relaxation to a proven integer optimum — one decision at a time.</p></header>
+<main><div class="grid"><section class="panel"><h2>01 / Problem formulation</h2><div class="formula">Maximize z = 8x₁ + 11x₂</div><p>5x₁ + 7x₂ ≤ 40</p><p>4x₁ + 2x₂ ≤ 24</p><p>x₁, x₂ ≥ 0 and integer</p><p class="muted">The goal is to find the feasible integer point with the largest objective value.</p></section><section class="panel"><h2>02 / LP relaxation</h2><p>Remove the integer requirement temporarily. The continuous optimum is calculated by evaluating feasible intersections of constraint boundaries.</p><div id="rootResult" class="formula"></div><p id="rootBound"></p><p class="muted">For maximization, the LP objective is an upper bound on any integer solution in that region.</p></section></div>
+<section class="panel"><h2>03 / Algorithm controls</h2><div class="controls"><button id="step" class="primary">Next step</button><button id="back">Previous</button><button id="play">Auto play</button><button id="run">Run to finish</button><button id="reset">Reset</button><label>Search order <select id="strategy"><option value="right">Depth first (right first)</option><option value="dfs">Depth first (left first)</option><option value="best">Best inherited bound</option><option value="bfs">Breadth first</option></select></label><label>Branch variable <select id="branch"><option value="first">First fractional</option><option value="most">Most fractional</option><option value="last">Last fractional</option></select></label></div><p id="message" class="notice" aria-live="polite"></p></section>
+<div class="stats"><div class="stat"><small>Explored nodes</small><strong id="explored">0</strong></div><div class="stat"><small>Pending nodes</small><strong id="pending">1</strong></div><div class="stat"><small>Incumbent (lower bound)</small><strong id="incumbent">—</strong></div><div class="stat"><small>Global upper bound</small><strong id="upper">—</strong></div></div>
+<section class="panel"><h2>04 / Dynamic search tree</h2><p class="muted">Click any node to inspect its constraints, LP solution and decision. Each step solves one pending node; only branching creates new children.</p><div class="legend" id="legend"></div><div class="treewrap" id="tree"></div></section>
+<div class="grid"><section class="panel detail"><h2>05 / Node inspector</h2><div id="inspector"></div></section><section class="panel"><h2>06 / Feasible region</h2><div id="plot"></div><p class="foot">Shaded area: selected node LP region. Dots: feasible integer points. Diamond: selected LP optimum. Star: current incumbent (if in view).</p></section></div>
+<section class="panel"><h2>07 / Exploration log</h2><div class="tablewrap"><table><thead><tr><th>Step</th><th>Node</th><th>LP solution</th><th>Upper bound</th><th>Decision</th></tr></thead><tbody id="log"></tbody></table></div></section>
+<section class="panel"><h2>08 / Final results</h2><div id="results" aria-live="polite"></div></section><p class="foot">Integer-valued objective permits rounding LP bounds down for pruning. Method: vertex enumeration for bounded two-variable LPs; custom branch-and-bound with infeasibility, integrality and bound pruning. No precomputed tree or external libraries.</p></main>
+<script>
+const base=[[5,7,40],[4,2,24],[-1,0,0],[0,-1,0]];
+const objective=[8,11], eps=1e-8;
+const val=p=>objective[0]*p[0]+objective[1]*p[1];
+const feasible=(p,c)=>c.every(([a,b,d])=>a*p[0]+b*p[1]<=d+eps);
+// This LP solver considers every pair of intersecting constraint boundaries.
+function solveLP(c){
+ const vertices=[];
+ for(let i=0;i<c.length;i++)for(let j=i+1;j<c.length;j++){
+  const [a,b,d]=c[i], [e,f,g]=c[j], det=a*f-b*e;
+  if(Math.abs(det)<eps)continue;
+  const p=[(d*f-b*g)/det,(a*g-d*e)/det].map(x=>Math.abs(x)<eps?0:x);
+  if(feasible(p,c)&&!vertices.some(q=>Math.hypot(p[0]-q[0],p[1]-q[1])<eps))vertices.push(p);
+ }
+ vertices.sort((a,b)=>val(b)-val(a));
+ return vertices.length?{p:vertices[0],z:val(vertices[0]),vertices}:null;
+}
+const rootLP=solveLP(base);
+const isInt=x=>Math.abs(x-Math.round(x))<eps;
+const fmt=x=>Number.isFinite(x)?Number(x.toFixed(4)).toString():"—";
+const point=p=>p?"("+p.map(fmt).join(", ")+")":"—";
+const colors={pending:["#e8edf2","#536579","Pending"],branch:["#e0edff","#225ca2","Branched"],integer:["#d8f3e5","#127547","Integer / fathomed"],bound:["#fff0d0","#926000","Pruned by bound"],infeasible:["#fce3e3","#ad3838","Pruned: infeasible"]};
+function fresh(){return {nodes:[{id:1,parent:null,edge:"Root",constraints:base,extra:[],status:"pending",inherited:rootLP.z}],queue:[1],best:null,steps:[],selected:1,message:"Ready. Solve the root LP to begin."}}
+let state=fresh(),history=[],timer=null;
+function chooseIndex(s,strategy){
+ if(strategy==="best")return s.queue.reduce((best,id,i)=>s.nodes[id-1].inherited>s.nodes[s.queue[best]-1].inherited+eps?i:best,0);
+ return 0;
+}
+function advance(s,strategy,branchRule){
+ if(!s.queue.length)return false;
+ const i=chooseIndex(s,strategy),id=s.queue.splice(i,1)[0],n=s.nodes[id-1];
+ n.lp=solveLP(n.constraints);n.incBefore=s.best?s.best.z:null;n.step=s.steps.length+1;
+ if(!n.lp){n.status="infeasible";n.reason="No point satisfies all constraints. Fathom by infeasibility."}
+ else if(s.best&&Math.floor(n.lp.z+eps)<=s.best.z){
+  n.status="bound";n.reason="LP upper bound "+fmt(n.lp.z)+" rounds down to "+Math.floor(n.lp.z+eps)+" because the objective is integer-valued. This is ≤ incumbent "+fmt(s.best.z)+". No improvement is possible."+(n.lp.p.every(isInt)?" The LP point is also integer feasible.":"");
+ }else if(n.lp.p.every(isInt)){
+  const p=n.lp.p.map(Math.round),z=val(p);
+  s.best={p,z,id};
+  n.status="integer";n.reason="Integer LP optimum improves the incumbent. Fathom by integrality.";
+ }else{
+  n.status="branch";
+  let vars=n.lp.p.map((x,k)=>({x,k})).filter(v=>!isInt(v.x));
+  if(branchRule==="most")vars.sort((a,b)=>Math.abs(b.x-Math.round(b.x))-Math.abs(a.x-Math.round(a.x)));
+  if(branchRule==="last")vars.reverse();
+  const {x,k}=vars[0],lo=Math.floor(x),hi=Math.ceil(x),name=k===0?"x₁":"x₂";
+  n.reason=name+" = "+fmt(x)+" is fractional. Split into "+name+" ≤ "+lo+" and "+name+" ≥ "+hi+".";
+  const children=[[k===0?[1,0,lo]:[0,1,lo],name+" ≤ "+lo],[k===0?[-1,0,-hi]:[0,-1,-hi],name+" ≥ "+hi]];
+  const ids=children.map(([constraint,label])=>{
+   const child={id:s.nodes.length+1,parent:id,edge:label,constraints:[...n.constraints,constraint],extra:[...n.extra,label],status:"pending",inherited:n.lp.z};
+   s.nodes.push(child);return child.id;
+  });
+  n.children=ids;
+  if(strategy==="right")s.queue.unshift(...ids.slice().reverse());else if(strategy==="dfs")s.queue.unshift(...ids);else s.queue.push(...ids);
+ }
+ n.incAfter=s.best?s.best.z:null;s.steps.push(id);s.selected=id;
+ s.message="Step "+n.step+" · Node "+id+": "+n.reason+(s.queue.length?"":" Search complete.");
+ return true;
+}
+const $=id=>document.getElementById(id);
+function upper(s){return Math.max(s.best?s.best.z:-Infinity,...s.queue.map(id=>s.nodes[id-1].inherited))}
+function stop(){if(timer!==null){clearInterval(timer);timer=null;}}
+function next(){if(!state.queue.length){stop();render();return}history.push(JSON.stringify(state));advance(state,$("strategy").value,$("branch").value);if(!state.queue.length)stop();render()}
+function select(id){state.selected=id;render()}
+function reset(){stop();state=fresh();history=[];render()}
+function tree(){
+ const locations={};let nextLeaf=0,maxDepth=0;
+ function layout(id,depth){const n=state.nodes[id-1];maxDepth=Math.max(maxDepth,depth);let x;if(n.children){const a=layout(n.children[0],depth+1),b=layout(n.children[1],depth+1);x=(a+b)/2}else{x=100+nextLeaf++*196}locations[id]={x,y:56+depth*130};return x}
+ layout(1,0);const w=Math.max(300,nextLeaf*196+8),h=maxDepth*130+125;
+ let lines="",nodes="";
+ for(const n of state.nodes){const {x,y}=locations[n.id];if(n.parent){const p=locations[n.parent];lines+='<path d="M'+p.x+' '+(p.y+40)+' V'+(y-65)+' H'+x+' V'+(y-40)+'" fill="none" stroke="#a2b4b2" stroke-width="1.5"/><text x="'+x+'" y="'+(y-47)+'" text-anchor="middle" font-size="12" fill="#41585a">'+n.edge+'</text>'}
+ const [bg,fg,label]=colors[n.status];nodes+='<g class="tree-node" role="button" tabindex="0" aria-label="Node '+n.id+', '+label+'" data-node="'+n.id+'"><rect x="'+(x-88)+'" y="'+(y-39)+'" width="176" height="78" rx="9" fill="'+bg+'" stroke="'+(state.selected===n.id?"#08775f":fg)+'" stroke-width="'+(state.selected===n.id?3:1)+'"/><text x="'+x+'" y="'+(y-19)+'" text-anchor="middle" font-weight="700" font-size="13" fill="'+fg+'">Node '+n.id+' · '+label+'</text><text x="'+x+'" y="'+(y+1)+'" text-anchor="middle" font-size="12" fill="#162e35">'+(n.lp?point(n.lp.p):n.status==="pending"?"Not yet solved":"No feasible LP")+'</text><text x="'+x+'" y="'+(y+20)+'" text-anchor="middle" font-size="12" fill="#162e35">'+(n.lp?"UB = "+fmt(n.lp.z):n.status==="pending"?"Inherited UB ≤ "+fmt(n.inherited):"Fathomed")+'</text></g>'}
+ $("tree").innerHTML='<svg width="'+w+'" height="'+h+'" viewBox="0 0 '+w+' '+h+'" aria-label="Branch and bound search tree">'+lines+nodes+'</svg>';
+ document.querySelectorAll("[data-node]").forEach(g=>{g.onclick=()=>select(+g.dataset.node);g.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();select(+g.dataset.node)}}});
+}
+function plot(n){
+ const X=x=>45+x*48,Y=y=>335-y*45;
+ let html='<rect x="45" y="20" width="336" height="315" fill="#f8faf9"/>';
+ for(let i=0;i<=7;i++){html+='<path d="M'+X(i)+' 20 V335 M45 '+Y(i)+' H381" stroke="#e1e9e7"/><text x="'+X(i)+'" y="355" text-anchor="middle" font-size="11">'+i+'</text><text x="33" y="'+(Y(i)+4)+'" text-anchor="end" font-size="11">'+i+'</text>'}
+ const poly=solveLP(n.constraints);
+ if(poly){const v=poly.vertices.slice(),cx=v.reduce((a,p)=>a+p[0],0)/v.length,cy=v.reduce((a,p)=>a+p[1],0)/v.length;v.sort((a,b)=>Math.atan2(a[1]-cy,a[0]-cx)-Math.atan2(b[1]-cy,b[0]-cx));html+='<polygon points="'+v.map(p=>X(p[0])+','+Y(p[1])).join(' ')+'" fill="#b9e6d6" stroke="#08775f" stroke-width="2"/>'}
+ html+='<g clip-path="url(#clip)"><path d="M'+X(0)+' '+Y(40/7)+' L'+X(8)+' '+Y(0)+'" stroke="#3767ad" stroke-width="2"/><path d="M'+X(0)+' '+Y(12)+' L'+X(6)+' '+Y(0)+'" stroke="#aa7626" stroke-width="2"/>';
+ for(let x=0;x<=6;x++)for(let y=0;y<=5;y++)if(feasible([x,y],n.constraints))html+='<circle cx="'+X(x)+'" cy="'+Y(y)+'" r="3.5" fill="#215e53"/>';
+ if(n.lp){const [x,y]=n.lp.p;html+='<path d="M'+X(x)+' '+(Y(y)-8)+' l8 8 -8 8 -8 -8 Z" fill="#225ca2" stroke="white" stroke-width="2"/>'}
+ if(state.best){const [x,y]=state.best.p;html+='<text x="'+X(x)+'" y="'+(Y(y)+7)+'" text-anchor="middle" font-size="23" fill="#cf7b00" stroke="white" stroke-width=".6">★</text>'}
+ html+='</g><path d="M45 20 V335 H381" fill="none" stroke="#334c51" stroke-width="1.5"/><text x="390" y="350" font-size="13">x₁</text><text x="19" y="17" font-size="13">x₂</text>';
+ $("plot").innerHTML='<svg viewBox="0 0 410 380" width="100%" role="img" aria-label="Feasible region for node '+n.id+'"><defs><clipPath id="clip"><rect x="45" y="20" width="336" height="315"/></clipPath></defs>'+html+'<text x="45" y="374" font-size="11" fill="#3767ad">5x₁ + 7x₂ = 40</text><text x="220" y="374" font-size="11" fill="#aa7626">4x₁ + 2x₂ = 24</text></svg>';
+}
+function render(){
+ const n=state.nodes[state.selected-1],done=!state.queue.length;
+ $("rootResult").textContent="(x₁, x₂) = "+point(rootLP.p);
+ $("rootBound").textContent="Continuous optimum: z = "+fmt(rootLP.z);
+ $("message").textContent=state.message;
+ $("explored").textContent=state.steps.length;$("pending").textContent=state.queue.length;$("incumbent").textContent=state.best?fmt(state.best.z):"—";$("upper").textContent=fmt(upper(state));
+ $("step").disabled=done;$("run").disabled=done;$("play").disabled=done;$("back").disabled=!history.length;$("play").textContent=timer!==null?"Pause":"Auto play";
+ $("strategy").disabled=state.steps.length>0;$("branch").disabled=state.steps.length>0;
+ $("legend").innerHTML=Object.values(colors).map(([bg,fg,label])=>'<span><i class="dot" style="background:'+bg+';border:1px solid '+fg+'"></i>'+label+'</span>').join("");
+ tree();
+ const [bg,fg,label]=colors[n.status];
+ $("inspector").innerHTML='<h3>Node '+n.id+' <span class="tag" style="background:'+bg+';color:'+fg+'">'+label+'</span></h3><p><b>Parent:</b> '+(n.parent||"None")+'</p><p><b>Added constraints:</b> '+(n.extra.join(", ")||"None (original relaxation)")+'</p><p><b>Original constraints:</b> 5x₁ + 7x₂ ≤ 40; 4x₁ + 2x₂ ≤ 24; x₁, x₂ ≥ 0</p><p><b>LP solution:</b> '+(n.lp?point(n.lp.p)+(n.lp.p.every(isInt)?" (integer feasible)":" (fractional)"):n.status==="pending"?"Not yet solved":"Infeasible")+'</p><p><b>LP upper bound:</b> '+(n.lp?fmt(n.lp.z):n.status==="pending"?"Inherited: "+fmt(n.inherited):"None")+'</p><p><b>Incumbent before / after:</b> '+(n.incBefore??"—")+' / '+(n.incAfter??"—")+'</p><div class="notice">'+(n.reason||"Waiting in the search queue.")+'</div>';
+ plot(n);
+ $("log").innerHTML=state.steps.length?state.steps.map(id=>{const a=state.nodes[id-1];return '<tr data-id="'+id+'" class="'+(id===state.selected?"selectedrow":"")+'"><td>'+a.step+'</td><td><button data-log="'+id+'">Node '+id+'</button></td><td>'+point(a.lp?.p)+'</td><td>'+fmt(a.lp?.z)+'</td><td>'+colors[a.status][2]+'</td></tr>'}).join(""):'<tr><td colspan="5">No nodes explored yet.</td></tr>';
+ document.querySelectorAll("[data-log]").forEach(b=>b.onclick=()=>select(+b.dataset.log));
+ $("results").innerHTML=done?(state.best?'<div class="notice"><b>Optimality proven</b><div class="formula">x₁ = '+state.best.p[0]+', x₂ = '+state.best.p[1]+' · z* = '+state.best.z+'</div><p>Explored '+state.steps.length+' nodes. All remaining regions have been fathomed; no feasible integer point can improve the incumbent.</p><p>Feasibility check: 5('+state.best.p[0]+') + 7('+state.best.p[1]+') = '+(5*state.best.p[0]+7*state.best.p[1])+' ≤ 40; 4('+state.best.p[0]+') + 2('+state.best.p[1]+') = '+(4*state.best.p[0]+2*state.best.p[1])+' ≤ 24.</p></div>':'No feasible integer solution.'):'<p>Search in progress. '+(state.best?'Best integer so far: '+point(state.best.p)+', z = '+state.best.z+'.':'No incumbent found yet.')+' Complete the search to prove optimality.</p>';
+}
+$("step").onclick=()=>{stop();next()};$("back").onclick=()=>{stop();if(history.length)state=JSON.parse(history.pop());render()};$("run").onclick=()=>{stop();while(state.queue.length){history.push(JSON.stringify(state));advance(state,$("strategy").value,$("branch").value)}render()};$("reset").onclick=reset;
+$("play").onclick=()=>{if(timer!==null){stop();render()}else{timer=setInterval(next,700);next()}};
+render();
+</script></body></html>
